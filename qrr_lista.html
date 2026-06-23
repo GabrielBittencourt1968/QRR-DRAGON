@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QRR Renault — Auditorias</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="qrr_theme.css"/>
+<script src="qrr_shared.js"></script>
+<style>
+.topbar-flex { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:2rem 2.5rem 0; }
+.topbar-actions { display:flex; gap:9px; align-items:center; margin-top:4px; }
+
+/* Filtros */
+.filters { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:1.1rem 1.25rem; margin-bottom:1.25rem; box-shadow:var(--shadow-sm); }
+.filter-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem; }
+.filter-row:last-child { margin-bottom:0; }
+.filter-label { font-size:10px; font-weight:700; color:var(--ink-3); letter-spacing:0.08em; text-transform:uppercase; white-space:nowrap; }
+.filters select, .filters input { padding:8px 11px; border:1px solid var(--border-strong); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-body); color:var(--ink); background:var(--surface-2); outline:none; height:36px; transition:border-color .15s,box-shadow .15s; }
+.filters select:focus, .filters input:focus { border-color:var(--amber-deep); box-shadow:0 0 0 3px var(--amber-glow); background:var(--surface); }
+.filters input[type=text] { min-width:180px; flex:1; }
+.filters select { cursor:pointer; }
+.filter-sep { width:1px; height:22px; background:var(--border); margin:0 3px; }
+.filter-group { display:flex; align-items:center; gap:7px; }
+.filter-group span { font-size:12px; color:var(--ink-3); }
+.btn-clear { padding:6px 13px; border-radius:var(--r-sm); border:1px solid var(--border-strong); background:transparent; font-size:12px; font-weight:500; color:var(--ink-3); cursor:pointer; white-space:nowrap; transition:all .15s; }
+.btn-clear:hover { color:var(--danger); border-color:var(--danger); }
+.proj-active-pill { font-size:12px; background:var(--amber-soft); border:1px solid rgba(224,168,0,0.3); padding:5px 12px; border-radius:20px; color:var(--amber-deep); font-weight:600; }
+
+.summary { font-size:13px; color:var(--ink-3); margin-bottom:0.85rem; }
+.summary strong { color:var(--ink); font-weight:600; }
+.load-bar { height:3px; background:var(--amber); width:0%; border-radius:2px; transition:width .4s var(--ease); margin-bottom:0.85rem; }
+
+.table-wrap { overflow-x:auto; border-radius:var(--r-lg); border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow-sm); }
+table { border-collapse:collapse; font-size:13px; min-width:100%; }
+thead tr { background:var(--rail); }
+th { color:rgba(255,255,255,0.7); font-size:10px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; padding:12px 14px; white-space:nowrap; text-align:left; border-right:1px solid rgba(255,255,255,0.06); cursor:pointer; user-select:none; transition:color .15s; }
+th:hover { color:#fff; }
+th.sort-asc::after { content:' ↑'; color:var(--amber); }
+th.sort-desc::after { content:' ↓'; color:var(--amber); }
+th.col-foto, td.col-foto { position:sticky; left:0; z-index:5; min-width:66px; max-width:66px; text-align:center; background:inherit; }
+th.col-foto { background:var(--rail); z-index:6; }
+tbody tr { border-bottom:1px solid var(--border); transition:background .12s; background:var(--surface); }
+tbody tr:hover { background:var(--surface-2); }
+tbody tr.editing-row { background:var(--amber-soft)!important; }
+td { padding:0; vertical-align:middle; border-right:1px solid var(--border); white-space:nowrap; }
+.foto-thumb { width:50px; height:42px; object-fit:cover; border-radius:6px; display:block; margin:7px auto; cursor:pointer; border:1px solid var(--border); }
+.foto-ph { width:50px; height:42px; border-radius:6px; background:var(--bg-sunken); display:flex; align-items:center; justify-content:center; font-size:16px; margin:7px auto; color:var(--ink-faint); }
+.cell-view { padding:9px 14px; cursor:pointer; min-width:90px; display:block; line-height:1.45; color:var(--ink); }
+.cell-view:hover { background:var(--amber-glow); }
+.cell-view.empty { color:var(--ink-faint); font-style:italic; }
+.cell-edit { display:none; padding:5px; }
+.cell-edit input, .cell-edit select, .cell-edit textarea { width:100%; padding:6px 9px; border:2px solid var(--amber-deep); border-radius:6px; font-size:13px; font-family:var(--font-body); color:var(--ink); background:var(--surface); outline:none; min-width:120px; }
+.cell-edit textarea { min-height:64px; resize:vertical; }
+td.is-editing .cell-view { display:none; }
+td.is-editing .cell-edit { display:block; }
+.badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; }
+.badge-aberto { background:var(--info-bg); color:var(--info); }
+.badge-tratamento { background:var(--warn-bg); color:var(--warn); }
+.badge-containment { background:rgba(109,40,217,0.12); color:#6D28D9; }
+.badge-definitiva { background:var(--ok-bg); color:var(--ok); }
+.badge-fechado { background:var(--bg-sunken); color:var(--ink-3); }
+.dem { display:inline-block; padding:2px 8px; border-radius:5px; font-size:11px; font-weight:700; margin:1px; font-family:var(--font-mono); }
+.dem-v1p { background:var(--v1p-bg); color:var(--v1p-fg); }
+.dem-v1 { background:var(--v1-bg); color:var(--v1-fg); }
+.dem-v2 { background:var(--v2-bg); color:var(--v2-fg); }
+.dem-ok { background:var(--okk-bg); color:var(--okk-fg); }
+.dem-sp { background:var(--sp-bg); color:var(--sp-fg); }
+.pji-pills { display:flex; flex-wrap:wrap; gap:4px; padding:8px 12px; max-width:250px; }
+.pji-pill { font-size:11px; color:var(--ink-2); display:inline-flex; align-items:center; gap:4px; }
+.pji-pill .pji-mono { font-family:var(--font-mono); }
+.inline-actions { display:none; gap:5px; padding:5px 7px; background:var(--amber-soft); border-top:1px solid rgba(224,168,0,0.3); }
+td.is-editing .inline-actions { display:flex; }
+.btn-save-cell { padding:4px 12px; border-radius:5px; border:none; background:var(--amber); font-size:11px; font-weight:700; color:#16160F; cursor:pointer; }
+.btn-cancel-cell { padding:4px 9px; border-radius:5px; border:1px solid var(--border-strong); background:var(--surface); font-size:11px; color:var(--ink-3); cursor:pointer; }
+td.col-actions { min-width:40px; text-align:center; }
+.btn-delete { width:28px; height:28px; border-radius:6px; border:none; background:transparent; color:var(--ink-faint); cursor:pointer; font-size:15px; display:flex; align-items:center; justify-content:center; margin:auto; transition:all .15s; }
+.btn-delete:hover { background:var(--danger-bg); color:var(--danger); }
+.week-cell { display:flex; align-items:center; gap:6px; padding:9px 14px; }
+.wk { font-family:var(--font-mono); font-size:10px; font-weight:700; color:var(--amber-deep); background:var(--amber-soft); border:1px solid rgba(224,168,0,0.25); border-radius:4px; padding:2px 6px; white-space:nowrap; }
+.combined-cell { max-width:270px; white-space:normal; line-height:1.4; padding:8px 14px; }
+.combined-cell .el { font-weight:600; color:var(--ink); font-size:12.5px; }
+.combined-cell .inc { color:var(--ink-3); font-size:12px; }
+.proj-cell { padding:9px 14px; font-weight:600; color:var(--ink); display:flex; align-items:center; gap:6px; }
+
+#lightbox { display:none; position:fixed; inset:0; background:rgba(8,8,7,0.9); backdrop-filter:blur(4px); z-index:900; align-items:center; justify-content:center; cursor:zoom-out; }
+#lightbox.open { display:flex; }
+#lightbox img { max-width:90vw; max-height:90vh; border-radius:var(--r-md); box-shadow:var(--shadow-lg); }
+.empty-state { text-align:center; padding:3.5rem 2rem; color:var(--ink-3); }
+.empty-state .es-icon { font-size:40px; opacity:0.2; margin-bottom:0.85rem; }
+.empty-state strong { display:block; font-family:var(--font-display); font-size:17px; color:var(--ink); margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div id="qrr-sidebar"></div>
+<div class="main-wrap">
+  <div id="config-banner"></div>
+  <div class="topbar-flex">
+    <div><h2 style="font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:-0.4px;color:var(--ink)">Auditorias</h2><p style="font-size:14px;color:var(--ink-3);margin-top:4px">Clique em qualquer célula para editar. Datas exibem a semana do ano.</p></div>
+    <div class="topbar-actions">
+      <button class="btn-ghost" onclick="loadData()">↻ Atualizar</button>
+      <button class="btn-primary" onclick="location.href='qrr_auditoria.html'"><span>+</span> Novo registro</button>
+    </div>
+  </div>
+  <main>
+    <div class="filters">
+      <div class="filter-row">
+        <span class="filter-label">Projeto</span>
+        <select id="f-projeto" onchange="applyFilters()" style="min-width:190px"><option value="">Todos os projetos</option></select>
+        <span id="proj-active-pill" class="proj-active-pill" style="display:none"></span>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Busca</span>
+        <input type="text" id="f-busca" placeholder="Elemento, incidente, JIRA…" oninput="applyFilters()"/>
+        <div class="filter-sep"></div>
+        <span class="filter-label">PJI</span>
+        <input type="text" id="f-pji" placeholder="Ex: 1504859" style="min-width:120px;flex:none" oninput="applyFilters()"/>
+        <div class="filter-sep"></div>
+        <span class="filter-label">Status</span>
+        <select id="f-status" onchange="applyFilters()"><option value="">Todos</option><option>Aberto</option><option>Em tratamento</option><option>Containment aplicado</option><option>Ação definitiva</option><option>Fechado</option></select>
+        <div class="filter-sep"></div>
+        <span class="filter-label">Demérito</span>
+        <select id="f-demerito" onchange="applyFilters()"><option value="">Todos</option><option>V1+</option><option>V1</option><option>V2</option><option>OK</option><option>OK+</option><option>SP</option></select>
+        <button class="btn-clear" onclick="clearFilters()">✕ Limpar</button>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Depto</span>
+        <select id="f-depto" onchange="applyFilters()"><option value="">Todos</option></select>
+        <div class="filter-sep"></div>
+        <span class="filter-label">GFD</span>
+        <select id="f-gfd" onchange="applyFilters()"><option value="">Todos</option></select>
+        <div class="filter-sep"></div>
+        <span class="filter-label">Piloto Questão</span>
+        <input type="text" id="f-pq" placeholder="Digite o nome…" style="min-width:150px;flex:none" oninput="applyFilters()"/>
+        <div class="filter-sep"></div>
+        <span class="filter-label">Piloto Solução</span>
+        <input type="text" id="f-ps" placeholder="Digite o nome…" style="min-width:150px;flex:none" oninput="applyFilters()"/>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">Contenção (semana)</span>
+        <div class="filter-group"><span>de</span><input type="number" id="f-contencao-de" placeholder="S01" min="1" max="53" style="width:74px;flex:none;text-align:center" oninput="applyFilters()"/><span>até</span><input type="number" id="f-contencao-ate" placeholder="S53" min="1" max="53" style="width:74px;flex:none;text-align:center" oninput="applyFilters()"/></div>
+        <div class="filter-sep"></div>
+        <span class="filter-label">Ação definitiva (semana)</span>
+        <div class="filter-group"><span>de</span><input type="number" id="f-definitiva-de" placeholder="S01" min="1" max="53" style="width:74px;flex:none;text-align:center" oninput="applyFilters()"/><span>até</span><input type="number" id="f-definitiva-ate" placeholder="S53" min="1" max="53" style="width:74px;flex:none;text-align:center" oninput="applyFilters()"/></div>
+      </div>
+    </div>
+
+    <div class="load-bar" id="load-bar"></div>
+    <div class="summary" id="summary"></div>
+    <div class="table-wrap"><div id="table-container"><div class="empty-state"><div class="es-icon">▦</div><strong>Aguardando dados</strong><p>Configure o Supabase e clique em Atualizar.</p></div></div></div>
+  </main>
+</div>
+<div id="lightbox" onclick="closeLightbox()"><img id="lightbox-img" src="" alt="Foto"/></div>
+
+<script>
+let allData=[],pjiMap={},projetosMap={},sortCol=null,sortDir=1;
+function onConnected(){loadData();const p=QRR.getProjetoAtivo();if(p){const b=document.getElementById('proj-active-pill');if(b){b.textContent='◈ '+p.nome;b.style.display='inline';}}}
+QRR.boot('lista');
+
+async function loadData(){
+  const sb=QRR.getClient();if(!sb){QRR.toast('Configure o Supabase.','error');return;}
+  setLoading(true);
+  try{
+    const [{data:auds,error:e1},{data:pjis,error:e2},{data:projs,error:e3}]=await Promise.all([
+      sb.from('auditorias').select('*').order('created_at',{ascending:false}),
+      sb.from('ocorrencias_pji').select('*'),
+      sb.from('projetos').select('id,nome').eq('ativo',true).order('nome')
+    ]);
+    if(e1)throw e1;if(e2)throw e2;
+    allData=auds||[];pjiMap={};
+    (pjis||[]).forEach(p=>{if(!pjiMap[p.auditoria_id])pjiMap[p.auditoria_id]=[];pjiMap[p.auditoria_id].push(p);});
+    projetosMap={};(projs||[]).forEach(p=>{projetosMap[p.id]=p.nome;});
+    const sel=document.getElementById('f-projeto');
+    if(sel){sel.innerHTML='<option value="">Todos os projetos</option>'+(projs||[]).map(p=>`<option value="${p.id}">${p.nome}</option>`).join('');const ativo=QRR.getProjetoAtivo();if(ativo)sel.value=ativo.id;}
+    populateFilterOptions();applyFilters();
+  }catch(e){QRR.toast('Erro: '+e.message,'error');}
+  finally{setLoading(false);}
+}
+
+function populateFilterOptions(){const deptos=[...new Set(allData.map(r=>r.departamento).filter(Boolean))].sort();const gfds=[...new Set(allData.map(r=>r.gfd).filter(Boolean))].sort();fillSelect('f-depto',deptos);fillSelect('f-gfd',gfds);}
+function fillSelect(id,opts){const sel=document.getElementById(id);const cur=sel.value;sel.innerHTML='<option value="">Todos</option>'+opts.map(o=>`<option${o===cur?' selected':''}>${o}</option>`).join('');}
+function gv(id){return document.getElementById(id)?.value||'';}
+
+function applyFilters(){
+  const projeto=gv('f-projeto');const busca=gv('f-busca').toLowerCase();const pjiQ=gv('f-pji').toLowerCase();
+  const status=gv('f-status');const dem=gv('f-demerito');const depto=gv('f-depto');const gfd=gv('f-gfd');
+  const pq=gv('f-pq').toLowerCase();const ps=gv('f-ps').toLowerCase();
+  const cDe=parseInt(gv('f-contencao-de'))||null;const cAte=parseInt(gv('f-contencao-ate'))||null;
+  const dDe=parseInt(gv('f-definitiva-de'))||null;const dAte=parseInt(gv('f-definitiva-ate'))||null;
+  let filtered=allData.filter(r=>{
+    if(projeto&&r.projeto_id!==projeto)return false;
+    if(status&&r.status!==status)return false;
+    if(depto&&r.departamento!==depto)return false;
+    if(gfd&&r.gfd!==gfd)return false;
+    if(pq&&!(r.piloto_questao||'').toLowerCase().includes(pq))return false;
+    if(ps&&!(r.piloto_solucao||'').toLowerCase().includes(ps))return false;
+    if(busca){const hay=[r.elemento_codigo,r.elemento_descricao,r.incidente_codigo,r.incidente_descricao,r.efeito,r.gfd,r.piloto_questao,r.piloto_solucao,r.gira,r.departamento].join(' ').toLowerCase();if(!hay.includes(busca))return false;}
+    if(dem){const pjis=pjiMap[r.id]||[];if(!pjis.some(p=>p.demerito===dem))return false;}
+    if(pjiQ){const pjis=pjiMap[r.id]||[];if(!pjis.some(p=>(p.numero_pji||'').toLowerCase().includes(pjiQ)))return false;}
+    if(cDe||cAte){const wk=r.data_acao_contencao?QRR.weekLabel(r.data_acao_contencao):null;const n=wk?parseInt(wk.slice(1)):null;if(!n)return false;if(cDe&&n<cDe)return false;if(cAte&&n>cAte)return false;}
+    if(dDe||dAte){const wk=r.data_acao_definitiva_gira?QRR.weekLabel(r.data_acao_definitiva_gira):null;const n=wk?parseInt(wk.slice(1)):null;if(!n)return false;if(dDe&&n<dDe)return false;if(dAte&&n>dAte)return false;}
+    return true;
+  });
+  if(sortCol){filtered.sort((a,b)=>{const av=a[sortCol]??'',bv=b[sortCol]??'';return av<bv?-sortDir:av>bv?sortDir:0;});}
+  document.getElementById('summary').innerHTML=`Exibindo <strong>${filtered.length}</strong> de <strong>${allData.length}</strong> registros`;
+  renderTable(filtered);
+}
+function clearFilters(){document.getElementById('f-projeto').value='';['f-busca','f-pji','f-pq','f-ps','f-contencao-de','f-contencao-ate','f-definitiva-de','f-definitiva-ate'].forEach(id=>document.getElementById(id).value='');['f-status','f-demerito','f-depto','f-gfd'].forEach(id=>document.getElementById(id).value='');applyFilters();}
+
+const STATUS_OPTS=['Aberto','Em tratamento','Containment aplicado','Ação definitiva','Fechado'];
+const EFEITO_OPTS=['ASPECTO','CONTATO','COR DIFERENTE','DEGRADADO','ERRO DE MONTAGEM','ESTANQUIEDADE','FALTA PEÇA','FUNCIONAMENTO','MAL PLACADO','MAL POSICIONADO','NÃO CONFORME','RUÍDO'];
+const DEPTO_OPTS=['MOP','ACAR PROCESSO','DEGRADAÇÃO','ELÉTRICO','ESTAMPARIA','ESTANQUEIDADE','MTG PROCESSO','PINT PROCESSO','PRODUTO','RUÍDOS'];
+const GFD_OPTS=['CMO','ELEC','FAR','FAV','INT','LAT','PDC','SCA','LAT E','LAT D'];
+const POSTO_OPTS=['ACAR','FIA','MAK','ME1','ME3','PIN','PO4','SE2','SE4','SE6'];
+const COLS=[
+  {key:'foto_url',label:'Foto',type:'foto',w:74},
+  {key:'_projeto',label:'Projeto',type:'projeto',w:140},
+  {key:'_combined',label:'Elemento + Incidente',type:'combined',w:270},
+  {key:'elemento_codigo',label:'Elem. (cód)',type:'text',w:100},
+  {key:'elemento_descricao',label:'Elemento',type:'text',w:180},
+  {key:'incidente_codigo',label:'Inc. (cód)',type:'text',w:100},
+  {key:'incidente_descricao',label:'Incidente',type:'text',w:200},
+  {key:'efeito',label:'Efeito',type:'select',opts:EFEITO_OPTS,w:130},
+  {key:'_pjis',label:'PJIs / Deméritos',type:'pjis',w:240},
+  {key:'status',label:'Status',type:'status',w:140},
+  {key:'departamento',label:'Departamento',type:'select',opts:DEPTO_OPTS,w:130},
+  {key:'gfd',label:'GFD',type:'select',opts:GFD_OPTS,w:90},
+  {key:'defeitos_novos',label:'Def. Novos',type:'number',w:80},
+  {key:'gira',label:'JIRA',type:'text',w:110},
+  {key:'data_abertura_gira',label:'Abertura JIRA',type:'date',w:150},
+  {key:'posto_mod',label:'Posto MOD',type:'select',opts:POSTO_OPTS,w:100},
+  {key:'ferramentas',label:'Ferramentas',type:'text',w:130},
+  {key:'data_acao_contencao',label:'Ação Contenção',type:'date',w:150},
+  {key:'data_acao_definitiva_gira',label:'Ação Definitiva',type:'date',w:150},
+  {key:'referencia_impactada_gira',label:'Ref. Impactada',type:'text',w:130},
+  {key:'piloto_questao',label:'Piloto Questão',type:'text',w:140},
+  {key:'piloto_solucao',label:'Piloto Solução',type:'text',w:140},
+  {key:'plano_acao',label:'Plano de Ação',type:'textarea',w:220},
+  {key:'fop_provisoria',label:'FOP Prov.',type:'text',w:110},
+  {key:'pji_de_corte',label:'PJI Corte',type:'text',w:110},
+  {key:'data_protecao_cliente',label:'Proteção Cliente',type:'date',w:150},
+];
+function demBadge(d){const cls={'V1+':'dem-v1p','V1':'dem-v1','V2':'dem-v2','OK':'dem-ok','OK+':'dem-ok','SP':'dem-sp'}[d]||'dem-sp';return `<span class="dem ${cls}">${d}</span>`;}
+
+function cellView(col,row){
+  const v=row[col.key];
+  if(col.type==='foto')return v?`<img class="foto-thumb" src="${v}" onclick="openLightbox('${v}')" title="Ver foto"/>`:`<div class="foto-ph">◇</div>`;
+  if(col.type==='projeto'){const nome=projetosMap[row.projeto_id];return nome?`<span class="proj-cell">◈ ${nome}</span>`:'<span class="cell-view empty">—</span>';}
+  if(col.type==='combined'){const ec=row.elemento_codigo||'';const ed=row.elemento_descricao||'';const ic=row.incidente_codigo||'';const id_=row.incidente_descricao||'';if(!ec&&!ic)return '<span class="cell-view empty">—</span>';return `<div class="combined-cell"><span class="el">${[ec,ed].filter(Boolean).join(' ')}</span><br/><span class="inc">${[ic,id_].filter(Boolean).join(' ')}</span></div>`;}
+  if(col.type==='pjis'){const pjis=pjiMap[row.id]||[];if(!pjis.length)return '<span class="cell-view empty">—</span>';const pills=pjis.map(p=>`<span class="pji-pill"><span class="pji-mono">${p.numero_pji}</span> ${p.semana_producao} ${p.demerito?demBadge(p.demerito):''}</span>`).join('');return `<div class="pji-pills">${pills}</div>`;}
+  if(col.type==='status'){if(!v)return '<span class="cell-view empty">—</span>';const cls={'Aberto':'badge-aberto','Em tratamento':'badge-tratamento','Containment aplicado':'badge-containment','Ação definitiva':'badge-definitiva','Fechado':'badge-fechado'}[v]||'badge-fechado';return `<span class="cell-view"><span class="badge ${cls}">${v}</span></span>`;}
+  if(col.type==='date'){if(!v)return '<span class="cell-view empty">—</span>';return `<div class="week-cell">${v}<span class="wk">${QRR.weekLabel(v)}</span></div>`;}
+  if(col.type==='textarea'){const t=v?v.substring(0,60)+(v.length>60?'…':''):null;return `<span class="cell-view${!v?' empty':''}" title="${v||''}">${t||'—'}</span>`;}
+  return `<span class="cell-view${!v?' empty':''}">${v||'—'}</span>`;
+}
+function cellEdit(col,row){
+  if(['foto','pjis','combined','projeto'].includes(col.type))return '';
+  const v=row[col.key]??'';
+  if(col.type==='status'){const opts=STATUS_OPTS.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('');return `<div class="cell-edit"><select>${opts}</select></div>`;}
+  if(col.type==='select'&&col.opts){const opts=col.opts.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('');return `<div class="cell-edit"><select><option value="">—</option>${opts}</select></div>`;}
+  if(col.type==='date')return `<div class="cell-edit"><input type="date" value="${v}"/></div>`;
+  if(col.type==='number')return `<div class="cell-edit"><input type="number" value="${v}" min="0"/></div>`;
+  if(col.type==='textarea')return `<div class="cell-edit"><textarea>${v}</textarea></div>`;
+  return `<div class="cell-edit"><input type="text" value="${v}"/></div>`;
+}
+function renderTable(rows){
+  if(!rows.length){document.getElementById('table-container').innerHTML='<div class="empty-state"><div class="es-icon">▦</div><strong>Nenhum registro</strong><p>Tente ajustar os filtros.</p></div>';return;}
+  let html=`<table><thead><tr>`;
+  COLS.forEach(c=>{if(c.type==='foto')html+=`<th class="col-foto" style="min-width:${c.w}px">${c.label}</th>`;else{const sc=sortCol===c.key?(sortDir===1?' sort-asc':' sort-desc'):'';html+=`<th class="${sc}" style="min-width:${c.w}px" onclick="sortBy('${c.key}')">${c.label}</th>`;}});
+  html+=`<th style="min-width:40px"></th></tr></thead><tbody>`;
+  rows.forEach(row=>{
+    html+=`<tr data-id="${row.id}">`;
+    COLS.forEach(col=>{
+      const editable=!['foto','pjis','combined','projeto'].includes(col.type);
+      const onclick=editable?`onclick="startEdit(this,'${row.id}','${col.key}','${col.type}')"`:'';
+      const cls=col.type==='foto'?' col-foto':'';
+      html+=`<td class="${cls}" style="min-width:${col.w}px" ${onclick}>${cellView(col,row)}${editable?cellEdit(col,row):''}${editable?`<div class="inline-actions"><button class="btn-save-cell" onclick="saveCell(event,'${row.id}','${col.key}','${col.type}',this)">✓ Salvar</button><button class="btn-cancel-cell" onclick="cancelEdit(event,this)">Cancelar</button></div>`:''}</td>`;
+    });
+    html+=`<td class="col-actions"><button class="btn-delete" onclick="deleteRow('${row.id}')" title="Excluir">✕</button></td></tr>`;
+  });
+  html+=`</tbody></table>`;
+  document.getElementById('table-container').innerHTML=html;
+}
+let activeCell=null;
+function startEdit(td,rowId,colKey,colType){if(['foto','pjis','combined','projeto'].includes(colType))return;if(activeCell&&activeCell!==td)cancelEdit(null,activeCell.querySelector('.btn-cancel-cell'));td.classList.add('is-editing');td.closest('tr').classList.add('editing-row');activeCell=td;const inp=td.querySelector('input,select,textarea');if(inp){inp.focus();inp.select&&inp.select();}}
+function cancelEdit(e,btn){if(e)e.stopPropagation();const td=btn?btn.closest('td'):activeCell;if(!td)return;td.classList.remove('is-editing');td.closest('tr')?.classList.remove('editing-row');if(activeCell===td)activeCell=null;}
+async function saveCell(e,rowId,colKey,colType,btn){e.stopPropagation();const sb=QRR.getClient();if(!sb)return;const td=btn.closest('td');const inp=td.querySelector('input,select,textarea');let value=inp?inp.value.trim():null;if(value==='')value=null;if(inp?.type==='number')value=value?parseInt(value):null;const{error}=await sb.from('auditorias').update({[colKey]:value}).eq('id',rowId);if(error){QRR.toast('Erro: '+error.message,'error');return;}const row=allData.find(r=>r.id===rowId);if(row)row[colKey]=value;const col=COLS.find(c=>c.key===colKey);const fakeRow={...row,[colKey]:value};const tmp=document.createElement('div');tmp.innerHTML=cellView(col,fakeRow);const viewEl=td.querySelector('.cell-view,.foto-thumb,.foto-ph,.pji-pills,.combined-cell,.week-cell,.proj-cell');if(viewEl&&tmp.firstChild){td.insertBefore(tmp.firstChild,td.firstChild);viewEl.remove();}cancelEdit(null,btn);QRR.toast('Salvo');if(['status','departamento','gfd','piloto_questao','piloto_solucao'].includes(colKey)){populateFilterOptions();applyFilters();}}
+async function deleteRow(rowId){if(!confirm('Excluir este registro permanentemente?\n(Os PJIs vinculados também serão removidos)'))return;const sb=QRR.getClient();const{error}=await sb.from('auditorias').delete().eq('id',rowId);if(error){QRR.toast('Erro: '+error.message,'error');return;}allData=allData.filter(r=>r.id!==rowId);delete pjiMap[rowId];QRR.toast('Registro excluído');applyFilters();}
+function sortBy(col){if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=1;}applyFilters();}
+function openLightbox(url){document.getElementById('lightbox-img').src=url;document.getElementById('lightbox').classList.add('open');}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+function setLoading(on){const bar=document.getElementById('load-bar');bar.style.width=on?'80%':'100%';if(!on)setTimeout(()=>bar.style.width='0%',300);}
+</script>
+</body>
+</html>

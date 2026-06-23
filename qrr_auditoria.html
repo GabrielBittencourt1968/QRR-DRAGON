@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QRR Renault — Novo Registro</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="qrr_theme.css"/>
+<script src="qrr_shared.js"></script>
+<script src="qrr_listas.js"></script>
+<style>
+/* Projeto banner */
+.proj-banner {
+  display:none; margin:0 2.5rem 0; margin-top:1.25rem;
+  padding:12px 18px; background:var(--amber-soft);
+  border:1px solid rgba(255,196,0,0.3); border-radius:var(--r-md);
+  align-items:center; gap:12px; font-size:14px; color:var(--ink-2);
+}
+.proj-banner .pb-icon { font-size:16px; }
+.proj-banner strong { color:var(--ink); font-weight:600; }
+.proj-banner a { margin-left:auto; font-size:13px; color:var(--amber-deep); text-decoration:none; font-weight:600; }
+.proj-banner a:hover { text-decoration:underline; }
+
+/* Sections */
+.form-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:1.6rem 1.85rem; margin-bottom:1.4rem; box-shadow:var(--shadow-sm); }
+.section-head { display:flex; align-items:center; gap:11px; padding-bottom:1rem; border-bottom:1px solid var(--border); margin-bottom:1.4rem; }
+.section-num { width:26px; height:26px; border-radius:7px; background:var(--bg-sunken); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12px; font-weight:700; color:var(--ink-3); flex-shrink:0; }
+.section-title { font-family:var(--font-display); font-size:15px; font-weight:600; letter-spacing:-0.2px; color:var(--ink); }
+
+.field-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.1rem 1.5rem; }
+.field-grid.g2 { grid-template-columns:repeat(2,1fr); }
+.field-grid.g3 { grid-template-columns:repeat(3,1fr); }
+@media(max-width:720px){.field-grid.g2,.field-grid.g3{grid-template-columns:1fr;}}
+
+.field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.field label { font-size:11px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink-3); }
+.field label .req { color:var(--danger); margin-left:2px; }
+.field input, .field select, .field textarea {
+  border:1px solid var(--border-strong); border-radius:var(--r-sm);
+  padding:9px 12px; font-size:14px; font-family:var(--font-body);
+  color:var(--ink); background:var(--surface-2); outline:none; width:100%;
+  transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.field input:focus, .field select:focus, .field textarea:focus { border-color:var(--amber-deep); box-shadow:0 0 0 3px var(--amber-glow); background:var(--surface); }
+.field textarea { min-height:78px; resize:vertical; }
+.field input[type=file] { padding:7px; cursor:pointer; }
+.field select { cursor:pointer; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2376756B' d='M6 8L2 4h8z'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:32px; }
+
+/* Date + week */
+.date-row { display:flex; align-items:center; gap:8px; }
+.date-row input { flex:1; }
+.week-badge { font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--amber-deep); background:var(--amber-soft); border:1px solid rgba(224,168,0,0.3); border-radius:6px; padding:4px 9px; white-space:nowrap; min-width:38px; text-align:center; }
+
+/* Autocomplete */
+.ac-wrap { position:relative; }
+.ac-row { display:grid; grid-template-columns:118px 1fr; gap:8px; }
+.ac-row input { min-width:0; }
+.ac-row input:first-child { font-family:var(--font-mono); font-weight:500; }
+.ac-dropdown { display:none; position:absolute; top:calc(100% + 5px); left:0; right:0; background:var(--surface); border:1px solid var(--border-strong); border-radius:var(--r-md); box-shadow:var(--shadow-lg); max-height:260px; overflow-y:auto; z-index:200; }
+.ac-dropdown.open { display:block; }
+.ac-item { padding:9px 13px; cursor:pointer; font-size:13px; display:flex; gap:11px; align-items:baseline; border-bottom:1px solid var(--border); }
+.ac-item:last-child { border-bottom:none; }
+.ac-item:hover, .ac-item.selected { background:var(--amber-soft); }
+.ac-code { font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--ink-3); min-width:50px; flex-shrink:0; }
+.ac-desc { color:var(--ink); font-size:13px; }
+.ac-empty { padding:12px 13px; font-size:13px; color:var(--ink-3); font-style:italic; }
+.combined-preview { font-size:13px; color:var(--ink-3); padding:9px 13px; background:var(--bg-sunken); border-radius:var(--r-sm); border:1px solid var(--border); min-height:40px; line-height:1.5; }
+.combined-preview strong { color:var(--ink); font-weight:600; }
+
+/* Foto */
+.foto-drop { margin-top:8px; border-radius:var(--r-sm); border:1.5px dashed var(--border-strong); min-height:90px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--surface-2); }
+.foto-drop img { max-height:180px; max-width:100%; border-radius:var(--r-sm); }
+.foto-drop span { font-size:13px; color:var(--ink-faint); }
+
+/* PJIs */
+.pji-list { display:flex; flex-direction:column; gap:11px; }
+.pji-item { display:grid; grid-template-columns:1fr 110px 140px 38px; gap:9px; align-items:end; }
+@media(max-width:640px){.pji-item{grid-template-columns:1fr 80px 38px;}}
+.remove-pji { width:38px; height:38px; border:1px solid var(--border-strong); border-radius:var(--r-sm); background:var(--surface); color:var(--danger); font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+.remove-pji:hover { background:var(--danger-bg); border-color:var(--danger); }
+.add-pji { margin-top:11px; display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:var(--r-sm); border:1.5px dashed var(--border-strong); background:transparent; font-size:13px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all .15s; }
+.add-pji:hover { border-color:var(--amber-deep); color:var(--amber-deep); background:var(--amber-soft); }
+
+/* Submit bar */
+.submit-bar { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:1.5rem; }
+</style>
+</head>
+<body>
+<div id="qrr-sidebar"></div>
+<div class="main-wrap">
+  <div id="config-banner"></div>
+  <div class="proj-banner" id="proj-banner">
+    <span class="pb-icon">◈</span>
+    <span>Registrando em <strong id="proj-nome">—</strong></span>
+    <a href="qrr_projetos.html">Trocar projeto →</a>
+  </div>
+  <div class="topbar">
+    <h2>Novo registro</h2>
+    <p>Os campos de Elemento e Incidente têm busca inteligente. Datas exibem a semana do ano automaticamente.</p>
+  </div>
+  <main>
+    <form id="form-auditoria" onsubmit="handleSubmit(event)">
+
+      <div class="form-section">
+        <div class="section-head"><span class="section-num">01</span><span class="section-title">Identificação do defeito</span></div>
+        <div class="field" style="margin-bottom:1.3rem">
+          <label>Foto do defeito</label>
+          <input type="file" id="foto" accept="image/png,image/jpeg" onchange="previewFoto(this)"/>
+          <div class="foto-drop" id="foto-preview"><span>Nenhuma foto selecionada</span></div>
+        </div>
+        <div class="field-grid g2" style="margin-bottom:1.1rem">
+          <div class="field">
+            <label>Elemento <span class="req">*</span></label>
+            <div class="ac-wrap"><div class="ac-row">
+              <input type="text" id="elemento_codigo" placeholder="Código" autocomplete="off" oninput="acInput('elemento','cod')" onkeydown="acKey(event,'elemento')" onfocus="acOpen('elemento')" onblur="acBlur('elemento')"/>
+              <input type="text" id="elemento_descricao" placeholder="Descrição" autocomplete="off" oninput="acInput('elemento','desc')" onkeydown="acKey(event,'elemento')" onfocus="acOpen('elemento')" onblur="acBlur('elemento')"/>
+            </div><div class="ac-dropdown" id="elemento-dropdown"></div></div>
+          </div>
+          <div class="field">
+            <label>Incidente <span class="req">*</span></label>
+            <div class="ac-wrap"><div class="ac-row">
+              <input type="text" id="incidente_codigo" placeholder="Código" autocomplete="off" oninput="acInput('incidente','cod')" onkeydown="acKey(event,'incidente')" onfocus="acOpen('incidente')" onblur="acBlur('incidente')"/>
+              <input type="text" id="incidente_descricao" placeholder="Descrição" autocomplete="off" oninput="acInput('incidente','desc')" onkeydown="acKey(event,'incidente')" onfocus="acOpen('incidente')" onblur="acBlur('incidente')"/>
+            </div><div class="ac-dropdown" id="incidente-dropdown"></div></div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:1.3rem">
+          <label>Elemento + Incidente</label>
+          <div class="combined-preview" id="combined-preview">—</div>
+        </div>
+        <div class="field-grid g3">
+          <div class="field">
+            <label>Efeito</label>
+            <select id="efeito">
+              <option value="">— Selecione —</option>
+              <option>ASPECTO</option><option>CONTATO</option><option>COR DIFERENTE</option><option>DEGRADADO</option><option>ERRO DE MONTAGEM</option><option>ESTANQUIEDADE</option><option>FALTA PEÇA</option><option>FUNCIONAMENTO</option><option>MAL PLACADO</option><option>MAL POSICIONADO</option><option>NÃO CONFORME</option><option>RUÍDO</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="section-head"><span class="section-num">02</span><span class="section-title">PJIs envolvidos</span></div>
+        <p style="font-size:13px;color:var(--ink-3);margin-bottom:1.1rem">Adicione cada carro (PJI) com sua semana de produção e demérito.</p>
+        <div class="pji-list" id="pji-list"></div>
+        <button type="button" class="add-pji" onclick="addPji()">+ Adicionar PJI</button>
+      </div>
+
+      <div class="form-section">
+        <div class="section-head"><span class="section-num">03</span><span class="section-title">Status e rastreio</span></div>
+        <div class="field-grid g3">
+          <div class="field"><label>Status</label><select id="status"><option value="">— Selecione —</option><option>Aberto</option><option>Em tratamento</option><option>Containment aplicado</option><option>Ação definitiva</option><option>Fechado</option></select></div>
+          <div class="field"><label>Departamento</label><select id="departamento"><option value="">— Selecione —</option><option>MOP</option><option>ACAR PROCESSO</option><option>DEGRADAÇÃO</option><option>ELÉTRICO</option><option>ESTAMPARIA</option><option>ESTANQUEIDADE</option><option>MTG PROCESSO</option><option>PINT PROCESSO</option><option>PRODUTO</option><option>RUÍDOS</option></select></div>
+          <div class="field"><label>GFD</label><select id="gfd"><option value="">— Selecione —</option><option>CMO</option><option>ELEC</option><option>FAR</option><option>FAV</option><option>INT</option><option>LAT</option><option>PDC</option><option>SCA</option><option>LAT E</option><option>LAT D</option></select></div>
+          <div class="field"><label>Defeitos novos</label><input type="number" id="defeitos_novos" placeholder="0" min="0"/></div>
+          <div class="field"><label>JIRA</label><input type="text" id="gira" placeholder="Número do JIRA"/></div>
+          <div class="field"><label>Data abertura JIRA</label><div class="date-row"><input type="date" id="data_abertura_gira" oninput="updateWeek('data_abertura_gira','wk_abertura')"/><span class="week-badge" id="wk_abertura">—</span></div></div>
+          <div class="field"><label>Posto MOD</label><select id="posto_mod"><option value="">— Selecione —</option><option>ACAR</option><option>FIA</option><option>MAK</option><option>ME1</option><option>ME3</option><option>PIN</option><option>PO4</option><option>SE2</option><option>SE4</option><option>SE6</option></select></div>
+          <div class="field"><label>Ferramentas</label><input type="text" id="ferramentas"/></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="section-head"><span class="section-num">04</span><span class="section-title">Datas de ação e proteção</span></div>
+        <div class="field-grid g3">
+          <div class="field"><label>Data ação contenção</label><div class="date-row"><input type="date" id="data_acao_contencao" oninput="updateWeek('data_acao_contencao','wk_contencao')"/><span class="week-badge" id="wk_contencao">—</span></div></div>
+          <div class="field"><label>Data ação definitiva</label><div class="date-row"><input type="date" id="data_acao_definitiva_gira" oninput="updateWeek('data_acao_definitiva_gira','wk_definitiva')"/><span class="week-badge" id="wk_definitiva">—</span></div></div>
+          <div class="field"><label>Data proteção cliente</label><div class="date-row"><input type="date" id="data_protecao_cliente" oninput="updateWeek('data_protecao_cliente','wk_protecao')"/><span class="week-badge" id="wk_protecao">—</span></div></div>
+          <div class="field"><label>Ref. impactada JIRA</label><input type="text" id="referencia_impactada_gira"/></div>
+          <div class="field"><label>PJI de corte</label><input type="text" id="pji_de_corte"/></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="section-head"><span class="section-num">05</span><span class="section-title">Responsáveis e plano</span></div>
+        <div class="field-grid g3">
+          <div class="field"><label>Piloto — Questão</label><input type="text" id="piloto_questao"/></div>
+          <div class="field"><label>Piloto — Solução</label><input type="text" id="piloto_solucao"/></div>
+          <div class="field"><label>FOP provisória</label><input type="text" id="fop_provisoria"/></div>
+        </div>
+        <div class="field" style="margin-top:1.1rem"><label>Plano de ação</label><textarea id="plano_acao" placeholder="Descreva o plano de ação…"></textarea></div>
+      </div>
+
+      <div class="submit-bar">
+        <button type="button" class="btn-ghost" onclick="resetForm()">Limpar formulário</button>
+        <button type="submit" class="btn-primary" id="btn-submit"><span class="spinner"></span><span id="btn-text">Salvar registro</span></button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+function onConnected(){
+  const p=QRR.getProjetoAtivo();
+  if(p){document.getElementById('proj-banner').style.display='flex';document.getElementById('proj-nome').textContent=p.nome;}
+}
+QRR.boot('auditoria');
+
+function updateWeek(inputId,badgeId){const v=document.getElementById(inputId)?.value;const b=document.getElementById(badgeId);if(b)b.textContent=v?QRR.weekLabel(v):'—';}
+
+const AC_DATA={elemento:QRR_ELEMENTOS,incidente:QRR_INCIDENTES};
+let acState={elemento:{idx:-1,blurTimer:null},incidente:{idx:-1,blurTimer:null}};
+function acFilter(type,q){const ql=q.toLowerCase().trim();if(!ql)return AC_DATA[type].slice(0,40);return AC_DATA[type].filter(([c,d])=>c.toLowerCase().includes(ql)||d.toLowerCase().includes(ql)).slice(0,60);}
+function acRender(type,items){const dd=document.getElementById(`${type}-dropdown`);if(!items.length){dd.innerHTML='<div class="ac-empty">Nenhum resultado</div>';dd.classList.add('open');return;}dd.innerHTML=items.map(([cod,desc],i)=>`<div class="ac-item" data-i="${i}" onmousedown="acSelect('${type}','${cod}',\`${desc.replace(/`/g,"'")}\`)"><span class="ac-code">${cod}</span><span class="ac-desc">${desc}</span></div>`).join('');dd.classList.add('open');acState[type].idx=-1;}
+function acOpen(type){clearTimeout(acState[type].blurTimer);const q=document.getElementById(`${type}_codigo`).value||document.getElementById(`${type}_descricao`).value;acRender(type,acFilter(type,q));}
+function acBlur(type){acState[type].blurTimer=setTimeout(()=>document.getElementById(`${type}-dropdown`).classList.remove('open'),150);}
+function acInput(type,field){clearTimeout(acState[type].blurTimer);const q=document.getElementById(field==='cod'?`${type}_codigo`:`${type}_descricao`).value;acRender(type,acFilter(type,q));updateCombined();}
+function acSelect(type,cod,desc){document.getElementById(`${type}_codigo`).value=cod;document.getElementById(`${type}_descricao`).value=desc;document.getElementById(`${type}-dropdown`).classList.remove('open');updateCombined();}
+function acKey(e,type){const dd=document.getElementById(`${type}-dropdown`);const items=dd.querySelectorAll('.ac-item');if(!items.length)return;let idx=acState[type].idx;if(e.key==='ArrowDown'){e.preventDefault();idx=Math.min(idx+1,items.length-1);}else if(e.key==='ArrowUp'){e.preventDefault();idx=Math.max(idx-1,0);}else if(e.key==='Enter'&&idx>=0){e.preventDefault();items[idx]?.dispatchEvent(new MouseEvent('mousedown'));return;}else if(e.key==='Escape'){dd.classList.remove('open');return;}acState[type].idx=idx;items.forEach((el,i)=>el.classList.toggle('selected',i===idx));items[idx]?.scrollIntoView({block:'nearest'});}
+function updateCombined(){const ec=document.getElementById('elemento_codigo').value.trim();const ed=document.getElementById('elemento_descricao').value.trim();const ic=document.getElementById('incidente_codigo').value.trim();const id_=document.getElementById('incidente_descricao').value.trim();const p=document.getElementById('combined-preview');if(!ec&&!ic){p.textContent='—';return;}const elem=[ec,ed].filter(Boolean).join(' ');const inc=[ic,id_].filter(Boolean).join(' ');p.innerHTML=`<strong>${elem}</strong>${inc?' / '+inc:''}`;}
+
+function previewFoto(input){const p=document.getElementById('foto-preview');if(input.files?.[0]){const r=new FileReader();r.onload=e=>{p.innerHTML=`<img src="${e.target.result}" alt="Preview"/>`;};r.readAsDataURL(input.files[0]);}else p.innerHTML='<span>Nenhuma foto selecionada</span>';}
+
+let pjiCount=0;
+function addPji(){pjiCount++;const id=pjiCount;const div=document.createElement('div');div.className='pji-item';div.id=`pji-${id}`;div.innerHTML=`<div class="field"><label>Número do PJI</label><input type="text" id="pji-num-${id}" placeholder="Ex: 1504859"/></div><div class="field"><label>Semana</label><input type="text" id="pji-sem-${id}" placeholder="S20" maxlength="4"/></div><div class="field"><label>Demérito</label><select id="pji-dem-${id}"><option value="">—</option><option>V1+</option><option>V1</option><option>V2</option><option>OK+</option><option>OK</option><option>SP</option></select></div><button type="button" class="remove-pji" onclick="document.getElementById('pji-${id}').remove()">×</button>`;document.getElementById('pji-list').appendChild(div);}
+function getPjis(){return [...document.querySelectorAll('.pji-item')].reduce((acc,el)=>{const id=el.id.replace('pji-','');const num=document.getElementById(`pji-num-${id}`)?.value.trim();if(num){const dem=document.getElementById(`pji-dem-${id}`)?.value||'';acc.push({numero_pji:num,semana_producao:document.getElementById(`pji-sem-${id}`)?.value.trim()||'',demerito:dem===''?null:dem});}return acc;},[]);}
+
+async function uploadFoto(file,id){const sb=QRR.getClient();const ext=file.name.split('.').pop();const {error}=await sb.storage.from('qrr-fotos').upload(`auditoria/${id}.${ext}`,file,{upsert:true});if(error)throw new Error('Upload foto: '+error.message);return sb.storage.from('qrr-fotos').getPublicUrl(`auditoria/${id}.${ext}`).data.publicUrl;}
+
+async function handleSubmit(e){
+  e.preventDefault();const sb=QRR.getClient();
+  if(!sb){QRR.toast('Configure o Supabase primeiro.','error');return;}
+  setLoading(true);
+  try{
+    const v=id=>document.getElementById(id)?.value.trim()||null;
+    const n=id=>{const x=document.getElementById(id)?.value;return x?parseInt(x):null;};
+    const projeto=QRR.getProjetoAtivo();
+    const {data,error}=await sb.from('auditorias').insert({
+      projeto_id:projeto?projeto.id:null,
+      elemento_codigo:v('elemento_codigo'),elemento_descricao:v('elemento_descricao'),
+      incidente_codigo:v('incidente_codigo'),incidente_descricao:v('incidente_descricao'),
+      efeito:v('efeito'),status:v('status'),departamento:v('departamento'),gfd:v('gfd'),
+      defeitos_novos:n('defeitos_novos'),gira:v('gira'),
+      data_abertura_gira:v('data_abertura_gira'),posto_mod:v('posto_mod'),ferramentas:v('ferramentas'),
+      data_acao_contencao:v('data_acao_contencao'),data_acao_definitiva_gira:v('data_acao_definitiva_gira'),
+      referencia_impactada_gira:v('referencia_impactada_gira'),
+      piloto_questao:v('piloto_questao'),piloto_solucao:v('piloto_solucao'),
+      plano_acao:v('plano_acao'),fop_provisoria:v('fop_provisoria'),
+      pji_de_corte:v('pji_de_corte'),data_protecao_cliente:v('data_protecao_cliente'),
+    }).select().single();
+    if(error)throw new Error(error.message);
+    const fotoFile=document.getElementById('foto').files[0];
+    if(fotoFile){const url=await uploadFoto(fotoFile,data.id);await sb.from('auditorias').update({foto_url:url}).eq('id',data.id);}
+    const pjis=getPjis();
+    if(pjis.length){const {error:ep}=await sb.from('ocorrencias_pji').insert(pjis.map(p=>({...p,auditoria_id:data.id})));if(ep)throw new Error('PJIs: '+ep.message);}
+    QRR.toast('Registro salvo com sucesso');resetForm();
+  }catch(err){QRR.toast(err.message,'error');}
+  finally{setLoading(false);}
+}
+function setLoading(on){const btn=document.getElementById('btn-submit');btn.disabled=on;btn.classList.toggle('loading',on);document.getElementById('btn-text').textContent=on?'Salvando…':'Salvar registro';}
+function resetForm(){document.getElementById('form-auditoria').reset();document.getElementById('foto-preview').innerHTML='<span>Nenhuma foto selecionada</span>';document.getElementById('pji-list').innerHTML='';document.getElementById('combined-preview').textContent='—';['wk_abertura','wk_contencao','wk_definitiva','wk_protecao'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='—';});pjiCount=0;addPji();}
+window.addEventListener('DOMContentLoaded',()=>addPji());
+</script>
+</body>
+</html>

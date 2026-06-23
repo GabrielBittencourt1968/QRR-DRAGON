@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QRR Renault — Projetos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="qrr_theme.css"/>
+<script src="qrr_shared.js"></script>
+<style>
+/* ── Hero ── */
+.hero {
+  padding:3rem 2.5rem 2.5rem;
+  background:
+    radial-gradient(1200px 400px at 85% -20%, var(--amber-glow), transparent 60%),
+    linear-gradient(180deg, var(--bg-sunken) 0%, var(--bg) 100%);
+  border-bottom:1px solid var(--border);
+  position:relative; overflow:hidden;
+}
+.hero::after {
+  content:''; position:absolute; right:-40px; bottom:-60px;
+  width:340px; height:340px;
+  background:radial-gradient(circle, var(--amber-glow), transparent 70%);
+  pointer-events:none;
+}
+.hero-eyebrow {
+  display:inline-flex; align-items:center; gap:8px;
+  font-size:11px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase;
+  color:var(--amber-deep); margin-bottom:1rem;
+}
+.hero-eyebrow::before { content:''; width:24px; height:2px; background:var(--amber); border-radius:2px; }
+.hero h1 {
+  font-family:var(--font-display);
+  font-size:clamp(28px,4vw,42px); font-weight:800;
+  letter-spacing:-1px; line-height:1.05; color:var(--ink);
+  max-width:18ch;
+}
+.hero h1 .accent { color:var(--amber-deep); }
+.hero p { font-size:15px; color:var(--ink-3); margin-top:0.85rem; max-width:48ch; }
+
+/* ── Grid header ── */
+.grid-bar { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:1.75rem; gap:16px; flex-wrap:wrap; }
+.grid-bar h2 { font-family:var(--font-display); font-size:13px; font-weight:600; letter-spacing:0.04em; color:var(--ink-3); text-transform:uppercase; }
+
+/* ── Cards ── */
+.cards-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:1.5rem; }
+
+.project-card {
+  background:var(--surface); border-radius:var(--r-lg);
+  border:1px solid var(--border); overflow:hidden; cursor:pointer;
+  transition:transform .22s var(--ease), box-shadow .22s, border-color .22s;
+  position:relative; display:flex; flex-direction:column;
+}
+.project-card:hover { transform:translateY(-4px); box-shadow:var(--shadow-lg); border-color:var(--amber); }
+.project-card.active-card { border-color:var(--amber); box-shadow:0 0 0 1px var(--amber), var(--shadow-md); }
+
+.card-active-badge {
+  position:absolute; top:14px; right:14px; z-index:2;
+  background:var(--amber); color:#16160F;
+  font-size:10px; font-weight:800; padding:4px 10px; border-radius:20px;
+  letter-spacing:0.06em; text-transform:uppercase;
+  box-shadow:var(--shadow-sm);
+}
+
+.card-photo-wrap { position:relative; height:170px; overflow:hidden; background:var(--bg-sunken); }
+.card-photo { width:100%; height:100%; object-fit:cover; display:block; transition:transform .4s var(--ease); }
+.project-card:hover .card-photo { transform:scale(1.04); }
+.card-photo-ph {
+  width:100%; height:100%;
+  background:
+    repeating-linear-gradient(135deg, var(--bg-sunken), var(--bg-sunken) 12px, var(--surface-2) 12px, var(--surface-2) 24px);
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px;
+}
+.card-photo-ph .ph-icon { font-size:34px; opacity:0.25; }
+.card-photo-ph p { font-size:11px; color:var(--ink-faint); letter-spacing:0.05em; text-transform:uppercase; font-weight:600; }
+
+.card-body { padding:1.15rem 1.3rem 1.3rem; display:flex; flex-direction:column; flex:1; }
+.card-nome { font-family:var(--font-display); font-size:17px; font-weight:700; color:var(--ink); letter-spacing:-0.3px; margin-bottom:5px; }
+.card-desc { font-size:13px; color:var(--ink-3); line-height:1.5; margin-bottom:1.15rem; flex:1; }
+.card-actions { display:flex; gap:8px; }
+.btn-select { flex:1; padding:9px; border-radius:var(--r-sm); border:none; background:var(--amber); font-size:13px; font-weight:700; color:#16160F; cursor:pointer; transition:background .15s; }
+.btn-select:hover { background:var(--amber-deep); }
+.btn-select.selected { background:var(--ok); color:#fff; }
+.icon-btn { width:36px; height:36px; border-radius:var(--r-sm); border:1px solid var(--border-strong); background:var(--surface); color:var(--ink-3); font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+.icon-btn:hover { background:var(--surface-2); color:var(--ink); }
+.icon-btn.danger:hover { background:var(--danger-bg); color:var(--danger); border-color:var(--danger); }
+
+/* Card add */
+.card-add {
+  border:1.5px dashed var(--border-strong); border-radius:var(--r-lg);
+  min-height:280px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:14px;
+  cursor:pointer; transition:border-color .2s, background .2s; background:transparent;
+}
+.card-add:hover { border-color:var(--amber-deep); background:var(--amber-soft); }
+.card-add .add-icon {
+  width:52px; height:52px; border-radius:50%;
+  border:1.5px solid var(--border-strong); display:flex; align-items:center; justify-content:center;
+  font-size:24px; color:var(--ink-faint); transition:all .2s;
+}
+.card-add:hover .add-icon { border-color:var(--amber); color:var(--amber-deep); }
+.card-add p { font-size:14px; font-weight:600; color:var(--ink-3); }
+
+/* Empty */
+.empty-state { text-align:center; padding:4rem 2rem; color:var(--ink-3); grid-column:1/-1; }
+.empty-state .es-icon { font-size:44px; opacity:0.2; margin-bottom:1rem; }
+.empty-state strong { display:block; font-family:var(--font-display); font-size:19px; color:var(--ink); margin-bottom:8px; }
+.empty-state p { font-size:14px; margin-bottom:1.75rem; }
+
+/* Skeleton */
+.skeleton-card { background:var(--surface); border-radius:var(--r-lg); border:1px solid var(--border); overflow:hidden; height:280px; }
+.skel-photo { height:170px; background:var(--bg-sunken); animation:pulse 1.5s ease-in-out infinite; }
+.skel-line { height:12px; margin:1rem 1.3rem 0; border-radius:4px; background:var(--bg-sunken); animation:pulse 1.5s ease-in-out infinite; }
+.skel-line.short { width:50%; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+/* ── Modal ── */
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(10,10,8,0.55); backdrop-filter:blur(3px); z-index:500; align-items:center; justify-content:center; padding:1rem; }
+.modal-overlay.open { display:flex; animation:fadeIn .2s var(--ease); }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--r-xl); padding:2rem; width:500px; max-width:100%; max-height:90vh; overflow-y:auto; box-shadow:var(--shadow-lg); animation:slideUp .28s var(--ease); }
+@keyframes slideUp { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
+.modal-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; }
+.modal-header h3 { font-family:var(--font-display); font-size:19px; font-weight:700; letter-spacing:-0.3px; color:var(--ink); }
+.btn-close { width:34px; height:34px; border-radius:8px; border:none; background:var(--bg-sunken); color:var(--ink-3); font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .15s; }
+.btn-close:hover { background:var(--border); color:var(--ink); }
+.mfield { margin-bottom:1.25rem; }
+.mfield label { display:block; font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-3); margin-bottom:6px; }
+.mfield label .req { color:var(--danger); }
+.mfield input, .mfield textarea { width:100%; padding:10px 13px; border:1px solid var(--border-strong); border-radius:var(--r-sm); font-size:14px; font-family:var(--font-body); color:var(--ink); background:var(--surface-2); outline:none; transition:border-color .15s, box-shadow .15s; }
+.mfield input:focus, .mfield textarea:focus { border-color:var(--amber-deep); box-shadow:0 0 0 3px var(--amber-glow); background:var(--surface); }
+.mfield textarea { min-height:84px; resize:vertical; }
+.mfield input[type=file] { padding:8px; cursor:pointer; }
+.foto-modal-preview { width:100%; height:150px; border-radius:var(--r-sm); object-fit:cover; border:1px solid var(--border); display:none; margin-top:10px; }
+.foto-modal-preview.show { display:block; }
+.modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:1.75rem; }
+.spinner-sm { width:14px; height:14px; border:2px solid rgba(0,0,0,.15); border-top-color:#16160F; border-radius:50%; animation:spin .6s linear infinite; display:inline-block; vertical-align:middle; margin-right:7px; }
+</style>
+</head>
+<body>
+<div id="qrr-sidebar"></div>
+<div class="main-wrap">
+  <div id="config-banner"></div>
+
+  <div class="hero">
+    <div class="hero-eyebrow">Sistema de Qualidade</div>
+    <h1>Selecione um <span class="accent">projeto</span> para iniciar a auditoria</h1>
+    <p>Cada projeto reúne suas próprias ocorrências, deméritos e planos de ação. Escolha um abaixo ou cadastre um novo veículo.</p>
+  </div>
+
+  <main>
+    <div class="grid-bar">
+      <h2 id="grid-subtitle">Carregando…</h2>
+      <button class="btn-primary" onclick="openModal()"><span>+</span> Novo projeto</button>
+    </div>
+    <div class="cards-grid" id="cards-grid">
+      <div class="skeleton-card"><div class="skel-photo"></div><div class="skel-line"></div><div class="skel-line short"></div></div>
+      <div class="skeleton-card"><div class="skel-photo"></div><div class="skel-line"></div><div class="skel-line short"></div></div>
+      <div class="skeleton-card"><div class="skel-photo"></div><div class="skel-line"></div><div class="skel-line short"></div></div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Novo projeto</h3>
+      <button class="btn-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="mfield">
+      <label>Nome do projeto <span class="req">*</span></label>
+      <input type="text" id="m-nome" placeholder="Ex: Renault Kardian, Megane E-Tech…"/>
+    </div>
+    <div class="mfield">
+      <label>Descrição</label>
+      <textarea id="m-desc" placeholder="Fase do projeto, observações…"></textarea>
+    </div>
+    <div class="mfield">
+      <label>Foto do veículo</label>
+      <input type="file" id="m-foto" accept="image/png,image/jpeg,image/webp" onchange="previewModalFoto(this)"/>
+      <img id="m-foto-preview" class="foto-modal-preview" alt="Preview"/>
+      <div id="m-foto-atual" style="font-size:12px;color:var(--ink-3);margin-top:7px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" id="btn-save-modal" onclick="salvarProjeto()"><span id="save-btn-text">Salvar projeto</span></button>
+    </div>
+  </div>
+</div>
+
+<script>
+let editingId=null, projetos=[];
+function onConnected(){ loadProjetos(); }
+QRR.boot('projetos');
+
+async function loadProjetos(){
+  const sb=QRR.getClient(); if(!sb) return;
+  const {data,error}=await sb.from('projetos').select('*').eq('ativo',true).order('created_at');
+  if(error){QRR.toast('Erro: '+error.message,'error');return;}
+  projetos=data||[]; renderCards();
+}
+
+function renderCards(){
+  const grid=document.getElementById('cards-grid');
+  const sub=document.getElementById('grid-subtitle');
+  const ativo=QRR.getProjetoAtivo();
+  sub.textContent=projetos.length?`${projetos.length} projeto${projetos.length>1?'s':''}`:'Nenhum projeto';
+
+  if(!projetos.length){
+    grid.innerHTML=`<div class="empty-state"><div class="es-icon">◈</div><strong>Comece criando um projeto</strong><p>Cadastre o primeiro veículo para registrar auditorias de qualidade.</p><button class="btn-primary" onclick="openModal()" style="margin:0 auto"><span>+</span> Criar primeiro projeto</button></div>`;
+    return;
+  }
+
+  let html='';
+  projetos.forEach(p=>{
+    const isAtivo=ativo&&ativo.id===p.id;
+    const foto=p.foto_url
+      ? `<div class="card-photo-wrap"><img class="card-photo" src="${p.foto_url}" alt="${p.nome}"/></div>`
+      : `<div class="card-photo-wrap"><div class="card-photo-ph"><span class="ph-icon">◈</span><p>Sem foto</p></div></div>`;
+    html+=`<div class="project-card${isAtivo?' active-card':''}" onclick="selecionarProjeto('${p.id}')">
+      ${isAtivo?'<div class="card-active-badge">● Ativo</div>':''}
+      ${foto}
+      <div class="card-body">
+        <div class="card-nome">${p.nome}</div>
+        ${p.descricao?`<div class="card-desc">${p.descricao}</div>`:'<div class="card-desc" style="opacity:0.5">Sem descrição</div>'}
+        <div class="card-actions" onclick="event.stopPropagation()">
+          <button class="btn-select${isAtivo?' selected':''}" onclick="selecionarProjeto('${p.id}')">${isAtivo?'● Ativo':'Selecionar'}</button>
+          <button class="icon-btn" onclick="editarProjeto('${p.id}')" title="Editar">✎</button>
+          <button class="icon-btn danger" onclick="deletarProjeto('${p.id}','${p.nome.replace(/'/g,"\\'")}',event)" title="Excluir">×</button>
+        </div>
+      </div>
+    </div>`;
+  });
+  html+=`<div class="card-add" onclick="openModal()"><div class="add-icon">+</div><p>Adicionar projeto</p></div>`;
+  grid.innerHTML=html;
+}
+
+function selecionarProjeto(id){
+  const p=projetos.find(x=>x.id===id); if(!p)return;
+  QRR.setProjetoAtivo(p); QRR.renderSidebar('projetos'); renderCards();
+  QRR.toast(`Projeto "${p.nome}" selecionado`);
+  setTimeout(()=>{window.location.href='qrr_lista.html';},700);
+}
+
+function openModal(id=null){
+  editingId=id;
+  document.getElementById('modal-title').textContent=id?'Editar projeto':'Novo projeto';
+  document.getElementById('save-btn-text').textContent=id?'Salvar alterações':'Salvar projeto';
+  ['m-nome','m-desc','m-foto'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('m-foto-preview').className='foto-modal-preview';
+  document.getElementById('m-foto-atual').textContent='';
+  if(id){
+    const p=projetos.find(x=>x.id===id);
+    if(p){
+      document.getElementById('m-nome').value=p.nome||'';
+      document.getElementById('m-desc').value=p.descricao||'';
+      if(p.foto_url){const pv=document.getElementById('m-foto-preview');pv.src=p.foto_url;pv.classList.add('show');document.getElementById('m-foto-atual').textContent='Foto atual. Selecione outra para substituir.';}
+    }
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('m-nome').focus();
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');editingId=null;}
+function editarProjeto(id){openModal(id);}
+function previewModalFoto(input){
+  const pv=document.getElementById('m-foto-preview');
+  if(input.files?.[0]){const r=new FileReader();r.onload=e=>{pv.src=e.target.result;pv.classList.add('show');};r.readAsDataURL(input.files[0]);}
+}
+
+async function salvarProjeto(){
+  const sb=QRR.getClient(); if(!sb){QRR.toast('Configure o Supabase.','error');return;}
+  const nome=document.getElementById('m-nome').value.trim();
+  if(!nome){QRR.toast('O nome do projeto é obrigatório.','error');return;}
+  const btn=document.getElementById('btn-save-modal');const txt=document.getElementById('save-btn-text');
+  btn.disabled=true;txt.innerHTML='<span class="spinner-sm"></span>Salvando…';
+  try{
+    const desc=document.getElementById('m-desc').value.trim()||null;
+    let foto_url=editingId?projetos.find(x=>x.id===editingId)?.foto_url:null;
+    const fotoFile=document.getElementById('m-foto').files[0];
+    if(fotoFile){
+      const ext=fotoFile.name.split('.').pop();
+      const path=`projetos/${Date.now()}.${ext}`;
+      const {error:upErr}=await sb.storage.from('qrr-projetos').upload(path,fotoFile,{upsert:true});
+      if(upErr)throw new Error('Upload foto: '+upErr.message);
+      foto_url=sb.storage.from('qrr-projetos').getPublicUrl(path).data.publicUrl;
+    }
+    if(editingId){
+      const {error}=await sb.from('projetos').update({nome,descricao:desc,foto_url}).eq('id',editingId);
+      if(error)throw new Error(error.message);
+      const ativo=QRR.getProjetoAtivo();
+      if(ativo&&ativo.id===editingId)QRR.setProjetoAtivo({...ativo,nome,descricao:desc,foto_url});
+      QRR.toast('Projeto atualizado');
+    }else{
+      const {error}=await sb.from('projetos').insert({nome,descricao:desc,foto_url});
+      if(error)throw new Error(error.message);
+      QRR.toast('Projeto criado');
+    }
+    closeModal();await loadProjetos();QRR.renderSidebar('projetos');
+  }catch(err){QRR.toast(err.message,'error');}
+  finally{btn.disabled=false;txt.textContent=editingId?'Salvar alterações':'Salvar projeto';}
+}
+
+async function deletarProjeto(id,nome,e){
+  e.stopPropagation();
+  if(!confirm(`Excluir o projeto "${nome}"?\n\nOs registros de auditoria não serão apagados, mas perderão o vínculo com este projeto.`))return;
+  const sb=QRR.getClient();
+  const {error}=await sb.from('projetos').update({ativo:false}).eq('id',id);
+  if(error){QRR.toast('Erro: '+error.message,'error');return;}
+  const ativo=QRR.getProjetoAtivo();
+  if(ativo&&ativo.id===id)QRR.clearProjetoAtivo();
+  QRR.toast('Projeto removido');await loadProjetos();QRR.renderSidebar('projetos');
+}
+document.addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+</script>
+</body>
+</html>

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QRR Renault — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="qrr_theme.css"/>
+<script src="qrr_shared.js"></script>
+<style>
+/* Filtros */
+.filters{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1rem 1.25rem;margin-bottom:1.25rem;box-shadow:var(--shadow-sm);display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.filter-label{font-size:10px;font-weight:700;color:var(--ink-3);letter-spacing:0.07em;text-transform:uppercase;white-space:nowrap;}
+.filters select,.filters input{padding:8px 11px;border:1px solid var(--border-strong);border-radius:var(--r-sm);font-size:13px;font-family:var(--font-body);color:var(--ink);background:var(--surface-2);outline:none;height:36px;transition:border-color .15s,box-shadow .15s;}
+.filters select:focus,.filters input:focus{border-color:var(--amber-deep);box-shadow:0 0 0 3px var(--amber-glow);background:var(--surface);}
+.filters select{cursor:pointer;min-width:150px;}
+.filter-sep{width:1px;height:22px;background:var(--border);margin:0 2px;}
+.filter-group{display:flex;align-items:center;gap:7px;}
+.filter-group span{font-size:12px;color:var(--ink-3);}
+.btn-clear{padding:6px 13px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:transparent;font-size:12px;font-weight:500;color:var(--ink-3);cursor:pointer;white-space:nowrap;transition:all .15s;}
+.btn-clear:hover{color:var(--danger);border-color:var(--danger);}
+
+/* KPIs */
+.kpi-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:1.25rem;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:1.1rem 1.25rem;box-shadow:var(--shadow-sm);}
+.kpi-val{font-family:var(--font-display);font-size:30px;font-weight:800;color:var(--ink);line-height:1;letter-spacing:-1px;margin-bottom:6px;}
+.kpi-val.red{color:var(--danger);}.kpi-val.amber{color:var(--amber-deep);}.kpi-val.green{color:var(--ok);}
+.kpi-lbl{font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;}
+.kpi-sub{font-size:12px;margin-top:5px;color:var(--ink-faint);}
+
+/* Cards de gráfico */
+.charts-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.charts-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.3rem;box-shadow:var(--shadow-sm);}
+.card-title{font-family:var(--font-display);font-size:13px;font-weight:600;color:var(--ink-2);letter-spacing:0.02em;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.card-title .ct-meta{font-size:11px;color:var(--ink-faint);font-weight:500;font-family:var(--font-body);}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:12px;color:var(--ink-3);}
+.legend span{display:flex;align-items:center;gap:5px;}
+.lsq{width:11px;height:11px;border-radius:3px;display:inline-block;}
+.chart-box{position:relative;width:100%;}
+
+/* Listas (pilotos / PJI) */
+.pilot-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.pilot-row:last-child{border-bottom:none;}
+.pilot-name{flex:1;color:var(--ink);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pilot-bar-wrap{width:80px;height:7px;background:var(--bg-sunken);border-radius:4px;overflow:hidden;flex-shrink:0;}
+.pilot-bar{height:100%;border-radius:4px;}
+.pill{font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap;flex-shrink:0;}
+.pill-open{background:var(--danger-bg);color:var(--danger);}
+.pill-done{background:var(--ok-bg);color:var(--ok);}
+.pji-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--ink-3);}
+.pji-row:last-child{border-bottom:none;}
+.pji-num{font-family:var(--font-mono);font-weight:600;color:var(--ink);min-width:74px;}
+.dem-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;font-family:var(--font-mono);}
+.dem-v1p{background:var(--v1p-bg);color:var(--v1p-fg);}
+.dem-v1{background:var(--v1-bg);color:var(--v1-fg);}
+.dem-v2{background:var(--v2-bg);color:var(--v2-fg);}
+.dem-ok{background:var(--okk-bg);color:var(--okk-fg);}
+.list-scroll{max-height:280px;overflow-y:auto;}
+
+.empty-chart{text-align:center;padding:2.5rem 1rem;color:var(--ink-faint);font-size:13px;}
+.load-bar{height:3px;background:var(--amber);width:0%;border-radius:2px;transition:width .4s var(--ease);margin-bottom:1rem;}
+@media(max-width:900px){.kpi-row{grid-template-columns:repeat(2,1fr);}.charts-2,.charts-3{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div id="qrr-sidebar"></div>
+<div class="main-wrap">
+  <div id="config-banner"></div>
+  <div class="topbar">
+    <h2>Dashboard</h2>
+    <p>Visão geral de qualidade do projeto. Os filtros atualizam todos os gráficos automaticamente.</p>
+  </div>
+  <main>
+    <div class="filters">
+      <span class="filter-label">Projeto</span>
+      <select id="f-projeto" onchange="render()"><option value="">Todos os projetos</option></select>
+      <div class="filter-sep"></div>
+      <span class="filter-label">Período (semana)</span>
+      <div class="filter-group">
+        <span>de</span>
+        <input type="number" id="f-sem-de" placeholder="S01" min="1" max="53" style="width:74px;text-align:center" oninput="render()"/>
+        <span>até</span>
+        <input type="number" id="f-sem-ate" placeholder="S53" min="1" max="53" style="width:74px;text-align:center" oninput="render()"/>
+      </div>
+      <div class="filter-sep"></div>
+      <span class="filter-label">Departamento</span>
+      <select id="f-depto" onchange="render()"><option value="">Todos</option></select>
+      <div class="filter-sep"></div>
+      <span class="filter-label">GFD</span>
+      <select id="f-gfd" onchange="render()"><option value="">Todos</option></select>
+      <button class="btn-clear" onclick="clearFilters()">✕ Limpar</button>
+    </div>
+
+    <div class="load-bar" id="load-bar"></div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-val red" id="k-abertas">—</div><div class="kpi-lbl">Abertas sem solução</div><div class="kpi-sub" id="k-abertas-s">—</div></div>
+      <div class="kpi"><div class="kpi-val green" id="k-fechadas">—</div><div class="kpi-lbl">Fechadas</div><div class="kpi-sub" id="k-fechadas-s">—</div></div>
+      <div class="kpi"><div class="kpi-val amber" id="k-v1p">—</div><div class="kpi-lbl">Deméritos V1+</div><div class="kpi-sub" id="k-v1p-s">—</div></div>
+      <div class="kpi"><div class="kpi-val" id="k-total">—</div><div class="kpi-lbl">Total ocorrências</div><div class="kpi-sub" id="k-total-s">—</div></div>
+      <div class="kpi"><div class="kpi-val" id="k-tempo">—</div><div class="kpi-lbl">Tempo médio resolução</div><div class="kpi-sub" id="k-tempo-s">—</div></div>
+    </div>
+
+    <div class="charts-2">
+      <div class="card">
+        <div class="card-title">Ocorrências por semana <span class="ct-meta">abertura vs fechamento</span></div>
+        <div class="legend">
+          <span><span class="lsq" style="background:#E24B4A"></span>Abertas</span>
+          <span><span class="lsq" style="background:#3B6D11"></span>Fechadas</span>
+        </div>
+        <div class="chart-box" style="height:230px"><canvas id="c-semanas" role="img" aria-label="Ocorrências abertas e fechadas por semana"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">DPU — Deméritos por PJI <span class="ct-meta">V2 · V1 · V1+ empilhados</span></div>
+        <div class="legend">
+          <span><span class="lsq" style="background:#1A1A18"></span>V1+</span>
+          <span><span class="lsq" style="background:#E24B4A"></span>V1</span>
+          <span><span class="lsq" style="background:#FFC400"></span>V2</span>
+        </div>
+        <div class="chart-box" style="height:230px"><canvas id="c-dpu" role="img" aria-label="Deméritos empilhados por PJI"></canvas></div>
+      </div>
+    </div>
+
+    <div class="charts-2">
+      <div class="card">
+        <div class="card-title">Defeitos por departamento</div>
+        <div class="chart-box" id="box-dept" style="height:240px"><canvas id="c-dept" role="img" aria-label="Defeitos por departamento"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Defeitos por GFD</div>
+        <div class="chart-box" id="box-gfd" style="height:240px"><canvas id="c-gfd" role="img" aria-label="Defeitos por GFD"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title">Top 10 reincidências — Elemento + Incidente <span class="ct-meta">por nº de ocorrências</span></div>
+      <div class="chart-box" id="box-reinc" style="height:340px"><canvas id="c-reinc" role="img" aria-label="Top 10 combinações elemento incidente mais recorrentes"></canvas></div>
+    </div>
+
+    <div class="charts-2">
+      <div class="card">
+        <div class="card-title">Pilotos <span class="ct-meta">abertas / fechadas</span></div>
+        <div class="list-scroll" id="pilot-list"><div class="empty-chart">Sem dados</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Deméritos por PJI <span class="ct-meta">pior demérito · nº ocorrências</span></div>
+        <div class="list-scroll" id="pji-list"><div class="empty-chart">Sem dados</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const COLORS={amber:'#BA7517',red:'#E24B4A',green:'#3B6D11',blue:'#378ADD',dark:'#1A1A18',yellow:'#FFC400',gray:'#888780'};
+const OPEN_STATUS=['Aberto','Em tratamento','Containment aplicado','Ação definitiva'];
+let allData=[], pjiMap={}, projetosMap={};
+let charts={};
+
+function onConnected(){ loadData(); const p=QRR.getProjetoAtivo(); if(p){setTimeout(()=>{const s=document.getElementById('f-projeto');if(s){s.value=p.id;render();}},100);} }
+QRR.boot('dashboard');
+
+function themeColors(){
+  const dark=document.documentElement.getAttribute('data-theme')==='dark';
+  return { grid:dark?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.07)', text:dark?'#C4C3B9':'#5F5E5A' };
+}
+
+async function loadData(){
+  const sb=QRR.getClient();if(!sb){QRR.toast('Configure o Supabase.','error');return;}
+  setLoading(true);
+  try{
+    const [{data:auds,error:e1},{data:pjis,error:e2},{data:projs}]=await Promise.all([
+      sb.from('auditorias').select('*').order('created_at',{ascending:false}),
+      sb.from('ocorrencias_pji').select('*'),
+      sb.from('projetos').select('id,nome').eq('ativo',true).order('nome')
+    ]);
+    if(e1)throw e1;if(e2)throw e2;
+    allData=auds||[];
+    pjiMap={};(pjis||[]).forEach(p=>{(pjiMap[p.auditoria_id]=pjiMap[p.auditoria_id]||[]).push(p);});
+    projetosMap={};(projs||[]).forEach(p=>{projetosMap[p.id]=p.nome;});
+    const sel=document.getElementById('f-projeto');
+    sel.innerHTML='<option value="">Todos os projetos</option>'+(projs||[]).map(p=>`<option value="${p.id}">${p.nome}</option>`).join('');
+    fillSelect('f-depto',[...new Set(allData.map(r=>r.departamento).filter(Boolean))].sort());
+    fillSelect('f-gfd',[...new Set(allData.map(r=>r.gfd).filter(Boolean))].sort());
+    render();
+  }catch(e){QRR.toast('Erro: '+e.message,'error');}
+  finally{setLoading(false);}
+}
+
+function fillSelect(id,opts){const s=document.getElementById(id);s.innerHTML='<option value="">Todos</option>'+opts.map(o=>`<option>${o}</option>`).join('');}
+function gv(id){return document.getElementById(id)?.value||'';}
+function weekNum(dateStr){if(!dateStr)return null;const w=QRR.weekLabel(dateStr);return w?parseInt(w.slice(1)):null;}
+
+function getFiltered(){
+  const proj=gv('f-projeto'),depto=gv('f-depto'),gfd=gv('f-gfd');
+  const semDe=parseInt(gv('f-sem-de'))||null, semAte=parseInt(gv('f-sem-ate'))||null;
+  return allData.filter(r=>{
+    if(proj&&r.projeto_id!==proj)return false;
+    if(depto&&r.departamento!==depto)return false;
+    if(gfd&&r.gfd!==gfd)return false;
+    if(semDe||semAte){
+      // usa semana da abertura do JIRA, ou contenção como fallback
+      const wn=weekNum(r.data_abertura_gira)||weekNum(r.data_acao_contencao);
+      if(!wn)return false;
+      if(semDe&&wn<semDe)return false;
+      if(semAte&&wn>semAte)return false;
+    }
+    return true;
+  });
+}
+
+function clearFilters(){
+  document.getElementById('f-projeto').value='';
+  ['f-sem-de','f-sem-ate'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-depto').value='';document.getElementById('f-gfd').value='';
+  render();
+}
+
+function render(){
+  const rows=getFiltered();
+  const safe=(fn,name)=>{try{fn(rows);}catch(e){console.error('Erro em '+name+':',e);}};
+  safe(renderKPIs,'KPIs');
+  safe(renderSemanas,'semanas');
+  safe(renderDPU,'DPU');
+  safe(renderDeptGfd,'dept/gfd');
+  safe(renderReincidencias,'reincidências');
+  safe(renderPilotos,'pilotos');
+  safe(renderPJIs,'PJIs');
+}
+
+function isOpen(r){return OPEN_STATUS.includes(r.status);}
+function isClosed(r){return r.status==='Fechado';}
+
+function renderKPIs(rows){
+  const abertas=rows.filter(isOpen).length;
+  const fechadas=rows.filter(isClosed).length;
+  // V1+ conta nas ocorrências PJI das auditorias filtradas
+  let v1p=0;
+  rows.forEach(r=>{(pjiMap[r.id]||[]).forEach(p=>{if(p.demerito==='V1+')v1p++;});});
+  const total=rows.length;
+  // tempo médio: dias entre abertura JIRA e ação definitiva
+  let somaDias=0,cont=0;
+  rows.forEach(r=>{
+    if(r.data_abertura_gira&&r.data_acao_definitiva_gira){
+      const d1=new Date(r.data_abertura_gira),d2=new Date(r.data_acao_definitiva_gira);
+      const dias=(d2-d1)/86400000;
+      if(dias>=0&&dias<400){somaDias+=dias;cont++;}
+    }
+  });
+  const tempoMedio=cont?Math.round(somaDias/cont):null;
+
+  document.getElementById('k-abertas').textContent=abertas;
+  document.getElementById('k-fechadas').textContent=fechadas;
+  document.getElementById('k-v1p').textContent=v1p;
+  document.getElementById('k-total').textContent=total;
+  document.getElementById('k-tempo').textContent=tempoMedio!==null?tempoMedio+'d':'—';
+  const pct=total?Math.round(fechadas/total*100):0;
+  document.getElementById('k-abertas-s').textContent=total?Math.round(abertas/total*100)+'% do total':'—';
+  document.getElementById('k-fechadas-s').textContent=pct+'% resolvidas';
+  document.getElementById('k-v1p-s').textContent='deméritos críticos';
+  document.getElementById('k-total-s').textContent=`${Object.keys(projetosMap).length} projeto(s)`;
+  document.getElementById('k-tempo-s').textContent=cont?`baseado em ${cont} casos`:'sem dados de data';
+}
+
+function destroyChart(key){if(charts[key]){charts[key].destroy();delete charts[key];}}
+
+function renderSemanas(rows){
+  destroyChart('semanas');
+  const tc=themeColors();
+  // Agrupa por semana de abertura (abertas) e por semana de ação definitiva (fechadas)
+  const abertasPorSem={}, fechadasPorSem={};
+  rows.forEach(r=>{
+    const wa=weekNum(r.data_abertura_gira)||weekNum(r.data_acao_contencao);
+    if(wa) abertasPorSem[wa]=(abertasPorSem[wa]||0)+1;
+    if(isClosed(r)){
+      const wf=weekNum(r.data_acao_definitiva_gira)||wa;
+      if(wf) fechadasPorSem[wf]=(fechadasPorSem[wf]||0)+1;
+    }
+  });
+  const semanas=[...new Set([...Object.keys(abertasPorSem),...Object.keys(fechadasPorSem)].map(Number))].sort((a,b)=>a-b);
+  const labels=semanas.map(s=>'S'+String(s).padStart(2,'0'));
+  charts.semanas=new Chart(document.getElementById('c-semanas'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Abertas',data:semanas.map(s=>abertasPorSem[s]||0),backgroundColor:COLORS.red,borderRadius:3},
+      {label:'Fechadas',data:semanas.map(s=>fechadasPorSem[s]||0),backgroundColor:COLORS.green,borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11}}},y:{grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11},precision:0}}}}
+  });
+}
+
+function renderDPU(rows){
+  destroyChart('dpu');
+  const tc=themeColors();
+  // Para cada PJI (número), conta V2/V1/V1+ nas ocorrências das auditorias filtradas
+  const rowIds=new Set(rows.map(r=>r.id));
+  const pjiAgg={}; // numero_pji -> {semana, V2, V1, V1p}
+  rows.forEach(r=>{
+    (pjiMap[r.id]||[]).forEach(p=>{
+      const key=p.numero_pji;
+      if(!key)return;
+      if(!pjiAgg[key])pjiAgg[key]={semana:p.semana_producao||'',V2:0,V1:0,V1p:0};
+      if(p.demerito==='V2')pjiAgg[key].V2++;
+      else if(p.demerito==='V1')pjiAgg[key].V1++;
+      else if(p.demerito==='V1+')pjiAgg[key].V1p++;
+    });
+  });
+  // Só PJIs com algum demérito, ordenado por total desc
+  let entries=Object.entries(pjiAgg).map(([num,v])=>({num,...v,total:v.V2+v.V1+v.V1p}))
+    .filter(e=>e.total>0).sort((a,b)=>b.total-a.total);
+  if(!entries.length){
+    document.getElementById('c-dpu').parentElement.innerHTML='<div class="empty-chart">Nenhum demérito no período</div>';
+    return;
+  }
+  const labels=entries.map(e=>[e.num, e.semana]);
+  // Plugin para total no topo
+  const totalLabel={
+    id:'totalLabel',
+    afterDatasetsDraw(chart){
+      const{ctx,scales:{x,y}}=chart;
+      ctx.save();ctx.font='700 11px '+getComputedStyle(document.body).fontFamily;ctx.fillStyle=tc.text;ctx.textAlign='center';
+      entries.forEach((e,i)=>{
+        const xPos=x.getPixelForValue(i);
+        const yPos=y.getPixelForValue(e.total)-6;
+        ctx.fillText(e.total,xPos,yPos);
+      });
+      ctx.restore();
+    }
+  };
+  charts.dpu=new Chart(document.getElementById('c-dpu'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'V2',data:entries.map(e=>e.V2),backgroundColor:COLORS.yellow,stack:'s'},
+      {label:'V1',data:entries.map(e=>e.V1),backgroundColor:COLORS.red,stack:'s'},
+      {label:'V1+',data:entries.map(e=>e.V1p),backgroundColor:COLORS.dark,stack:'s'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{title:(it)=>{const l=it[0].label;return l.replace(',',' / ');}}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{color:tc.text,font:{size:10}}},
+              y:{stacked:true,grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11},precision:0}}}},
+    plugins:[totalLabel]
+  });
+}
+
+function renderDeptGfd(rows){
+  const tc=themeColors();
+  // Só ocorrências abertas
+  const abertas=rows.filter(isOpen);
+  // Departamento
+  destroyChart('dept');
+  const deptCount={};abertas.forEach(r=>{if(r.departamento)deptCount[r.departamento]=(deptCount[r.departamento]||0)+1;});
+  const deptEntries=Object.entries(deptCount).sort((a,b)=>b[1]-a[1]);
+  const boxDept=document.getElementById('box-dept');
+  if(!deptEntries.length){boxDept.innerHTML='<div class="empty-chart">Sem ocorrências abertas</div>';}
+  else{
+    if(!document.getElementById('c-dept')){boxDept.innerHTML='<canvas id="c-dept" role="img" aria-label="Defeitos por departamento"></canvas>';}
+    charts.dept=new Chart(document.getElementById('c-dept'),{
+      type:'bar',
+      data:{labels:deptEntries.map(e=>e[0]),datasets:[{data:deptEntries.map(e=>e[1]),backgroundColor:COLORS.red,borderRadius:4}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11},precision:0}},y:{grid:{display:false},ticks:{color:tc.text,font:{size:11}}}}}
+    });
+  }
+  // GFD
+  destroyChart('gfd');
+  const gfdCount={};abertas.forEach(r=>{if(r.gfd)gfdCount[r.gfd]=(gfdCount[r.gfd]||0)+1;});
+  const gfdEntries=Object.entries(gfdCount).sort((a,b)=>b[1]-a[1]);
+  const boxGfd=document.getElementById('box-gfd');
+  if(!gfdEntries.length){boxGfd.innerHTML='<div class="empty-chart">Sem ocorrências abertas</div>';}
+  else{
+    if(!document.getElementById('c-gfd')){boxGfd.innerHTML='<canvas id="c-gfd" role="img" aria-label="Defeitos por GFD"></canvas>';}
+    charts.gfd=new Chart(document.getElementById('c-gfd'),{
+      type:'bar',
+      data:{labels:gfdEntries.map(e=>e[0]),datasets:[{data:gfdEntries.map(e=>e[1]),backgroundColor:COLORS.blue,borderRadius:4}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11},precision:0}},y:{grid:{display:false},ticks:{color:tc.text,font:{size:11}}}}}
+    });
+  }
+}
+
+function renderReincidencias(rows){
+  destroyChart('reinc');
+  const tc=themeColors();
+  // Agrupa por elemento+incidente (código), conta ocorrências
+  const combo={};
+  rows.forEach(r=>{
+    const el=[r.elemento_codigo,r.elemento_descricao].filter(Boolean).join(' ');
+    const inc=[r.incidente_codigo,r.incidente_descricao].filter(Boolean).join(' ');
+    if(!el&&!inc)return;
+    const key=`${el} / ${inc}`;
+    combo[key]=(combo[key]||0)+1;
+  });
+  const top=Object.entries(combo).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const box=document.getElementById('box-reinc');
+  if(!top.length){box.innerHTML='<div class="empty-chart">Sem dados</div>';return;}
+  if(!document.getElementById('c-reinc')){box.innerHTML='<canvas id="c-reinc" role="img" aria-label="Top 10 reincidências"></canvas>';}
+  // Trunca labels longos
+  const labels=top.map(e=>e[0].length>55?e[0].slice(0,52)+'…':e[0]);
+  charts.reinc=new Chart(document.getElementById('c-reinc'),{
+    type:'bar',
+    data:{labels,datasets:[{data:top.map(e=>e[1]),backgroundColor:COLORS.amber,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{title:(it)=>top[it[0].dataIndex][0]}}},
+      scales:{x:{grid:{color:tc.grid},ticks:{color:tc.text,font:{size:11},precision:0}},
+              y:{grid:{display:false},ticks:{color:tc.text,font:{size:10}}}}}
+  });
+}
+
+function renderPilotos(rows){
+  // Conta abertas/fechadas por piloto questão
+  const pilots={};
+  rows.forEach(r=>{
+    const p=r.piloto_questao;if(!p)return;
+    if(!pilots[p])pilots[p]={open:0,done:0};
+    if(isClosed(r))pilots[p].done++;else if(isOpen(r))pilots[p].open++;
+  });
+  const entries=Object.entries(pilots).map(([nome,v])=>({nome,...v,total:v.open+v.done}))
+    .sort((a,b)=>b.open-a.open);
+  const maxOpen=Math.max(1,...entries.map(e=>e.open));
+  const el=document.getElementById('pilot-list');
+  if(!entries.length){el.innerHTML='<div class="empty-chart">Sem pilotos no período</div>';return;}
+  el.innerHTML=entries.map(e=>{
+    const pct=Math.round(e.open/maxOpen*100);
+    const color=e.open>maxOpen*0.6?COLORS.red:e.open>maxOpen*0.3?COLORS.amber:COLORS.green;
+    return `<div class="pilot-row">
+      <div class="pilot-name" title="${e.nome}">${e.nome}</div>
+      <div class="pilot-bar-wrap"><div class="pilot-bar" style="width:${pct}%;background:${color}"></div></div>
+      <span class="pill pill-open">${e.open} abertas</span>
+      <span class="pill pill-done">${e.done} fechadas</span>
+    </div>`;
+  }).join('');
+}
+
+function renderPJIs(rows){
+  // Para cada PJI, pior demérito + nº de ocorrências
+  const rank={'V1+':4,'V1':3,'V2':2,'OK+':1,'OK':1,'SP':0};
+  const pjiInfo={};
+  rows.forEach(r=>{
+    (pjiMap[r.id]||[]).forEach(p=>{
+      if(!p.numero_pji)return;
+      if(!pjiInfo[p.numero_pji])pjiInfo[p.numero_pji]={semana:p.semana_producao||'',pior:null,count:0};
+      pjiInfo[p.numero_pji].count++;
+      if(p.demerito&&(pjiInfo[p.numero_pji].pior===null||(rank[p.demerito]||0)>(rank[pjiInfo[p.numero_pji].pior]||0)))
+        pjiInfo[p.numero_pji].pior=p.demerito;
+    });
+  });
+  const entries=Object.entries(pjiInfo).map(([num,v])=>({num,...v})).sort((a,b)=>b.count-a.count);
+  const el=document.getElementById('pji-list');
+  if(!entries.length){el.innerHTML='<div class="empty-chart">Sem PJIs no período</div>';return;}
+  const demClass=d=>({'V1+':'dem-v1p','V1':'dem-v1','V2':'dem-v2','OK':'dem-ok','OK+':'dem-ok'}[d]||'dem-ok');
+  el.innerHTML=entries.map(e=>`<div class="pji-row">
+    <span class="pji-num">${e.num}</span><span>${e.semana}</span>
+    ${e.pior?`<span class="dem-badge ${demClass(e.pior)}">${e.pior}</span>`:''}
+    <span style="margin-left:auto">${e.count} ocorr.</span></div>`).join('');
+}
+
+function setLoading(on){const bar=document.getElementById('load-bar');bar.style.width=on?'80%':'100%';if(!on)setTimeout(()=>bar.style.width='0%',300);}
+
+// Re-render ao trocar tema (cores dos gráficos)
+const _origToggle=QRR.toggleTheme;
+QRR.toggleTheme=function(){_origToggle();setTimeout(render,50);};
+</script>
+</body>
+</html>
